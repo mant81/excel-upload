@@ -1,0 +1,11 @@
+# Eclipse / STS
+.classpath
+.project
+.settings/
+
+# Gradle
+.gradle/
+build/
+
+# Logs
+*.log

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Excel Upload</title>
+    <!-- Bootstrap 3 CSS -->
+    <link href="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container" style="padding-top: 50px;">
+
+<!-- 업로드 버튼 -->
+<button class="btn btn-primary" data-toggle="modal" data-target="#excelModal">
+    엑셀 업로드
+</button>
+
+<!-- ================= MODAL ================= -->
+<div class="modal fade" id="excelModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h4 class="modal-title">엑셀 업로드</h4>
+            </div>
+
+            <div class="modal-body">
+
+                <!-- 업로드 폼 -->
+                <form id="excelForm" enctype="multipart/form-data">
+                    <div class="form-group">
+                        <label>엑셀 파일</label>
+                        <input type="file" class="form-control" name="file" accept=".xlsx" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>업로드 타입</label>
+                        <select class="form-control" name="type">
+                            <option value="user">USER</option>
+                            <option value="product">PRODUCT</option>
+                        </select>
+                    </div>
+                </form>
+
+                <!-- 로딩 스피너 -->
+                <div id="loadingArea" class="text-center" style="display: none; margin: 20px 0;">
+                    <span class="glyphicon glyphicon-refresh glyphicon-refresh-animate"></span>
+                    <div><strong>엑셀 업로드 중...</strong></div>
+                    <div class="text-muted">(잠시만 기다려주세요)</div>
+                </div>
+
+                <!-- 결과 영역 -->
+                <div id="resultArea" style="display: none; margin-top: 15px;">
+                    <hr>
+                    <p id="successText" class="text-success"></p>
+                    <p id="failText" class="text-danger"></p>
+                    <button id="failDownload" class="btn btn-danger" style="display: none;">실패 파일 다운로드</button>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-default" data-dismiss="modal">닫기</button>
+                <button class="btn btn-primary" onclick="uploadExcel()">업로드</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- jQuery + Bootstrap 3 JS -->
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>
+<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js"></script>
+
+<style>
+/* 스피너 애니메이션 */
+.glyphicon-refresh-animate {
+    -animation: spin .7s infinite linear;
+    -webkit-animation: spin .7s infinite linear;
+}
+
+@-webkit-keyframes spin { 100% { -webkit-transform: rotate(360deg); } }
+@keyframes spin { 100% { transform: rotate(360deg); } }
+</style>
+
+<script>
+function uploadExcel() {
+    var form = document.getElementById('excelForm');
+    var formData = new FormData(form);
+
+    // UI 초기화
+    $('#resultArea').hide();
+    $('#loadingArea').show();
+
+    fetch('/excel/upload', { method: 'POST', body: formData })
+        .then(async res => {
+            $('#loadingArea').hide();
+
+            var contentType = res.headers.get('content-type');
+
+            // 실패 엑셀
+            if (contentType && contentType.includes('application/vnd.openxmlformats-officedocument')) {
+                var blob = await res.blob();
+                var url = URL.createObjectURL(blob);
+
+                $('#resultArea').show();
+                $('#successText').text('');
+                $('#failText').text('실패 건 존재');
+                $('#failDownload').show().off('click').on('click', function() {
+                    var a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'fail.xlsx';
+                    a.click();
+                });
+                return;
+            }
+
+            // 성공 JSON: { successCount: 9800, failCount: 200 }
+            var result = await res.json();
+            $('#resultArea').show();
+            $('#successText').text('성공 ' + result.successCount + ' 건');
+            $('#failText').text('실패 ' + (result.failCount || 0) + ' 건');
+            $('#failDownload').hide();
+
+        })
+        .catch(err => {
+            $('#loadingArea').hide();
+            alert('엑셀 업로드 중 오류가 발생했습니다.');
+            console.error(err);
+        });
+}
+</script>
+
+</body>
+</html>
